@@ -1,0 +1,86 @@
+Of course. Here is the action plan in English only.
+
+***
+
+### **User's Request**
+
+Connect the application to Supabase so that all data (products, text content) is stored in the shared database. This ensures that any changes made will be visible to all users after the website is deployed.
+
+---
+
+### **Action Plan for AI**
+
+Below is a detailed, step-by-step action plan to refactor the application for full data persistence using Supabase.
+
+**Primary Goal:** Transition the application from using local state (`useState`, `localStorage`) to a persistent data model powered by Supabase. All CRUD (Create, Read, Update, Delete) operations for products and editable text content must be routed through the Supabase client.
+
+---
+
+#### **Step 1: Environment Setup**
+
+Ensure the project is configured to use environment variables for Supabase credentials. The application must read `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from an environment file (e.g., `.env.local`).
+
+**Action:**
+1.  Verify that the Supabase client initialization uses `import.meta.env.VITE_SUPABASE_URL` and `import.meta.env.VITE_SUPABASE_ANON_KEY`.
+2.  If this setup doesn't exist, create it.
+
+---
+
+#### **Step 2: Refactor `EditContext.tsx` for Data Persistence**
+
+Modify the `EditProvider` in `src/contexts/EditContext.tsx` to handle all data operations via the Supabase client, replacing the current local state logic.
+
+**Actions:**
+
+1.  **Import Supabase Client:** Add `import { supabase } from '../lib/supabaseClient';` at the top of the file.
+
+2.  **Refactor `loadProducts()` function:**
+    * It must fetch data from the `products` table in Supabase.
+    * Perform a `select('*')`.
+    * Order the results by `created_at` in descending order.
+    * Update the `products` state with the fetched data.
+    * Include error handling (`console.error`).
+
+3.  **Refactor `addProduct()` function:**
+    * It should accept the new product data.
+    * Perform an `insert` operation into the Supabase `products` table.
+    * On success, update the local `products` state with the newly created product returned from Supabase to instantly reflect the change on the UI.
+
+4.  **Refactor `updateProduct()` function:**
+    * It should accept a product `id` and an object of `updatedFields`.
+    * Perform an `update` operation in Supabase on the `products` table where the `id` matches.
+    * On success, update the corresponding product in the local `products` state.
+
+5.  **Refactor `deleteProduct()` function:**
+    * It should accept a product `id`.
+    * Perform a `delete` operation in Supabase on the `products` table.
+    * On success, remove the product from the local `products` state.
+
+6.  **Implement Initial Data Load:**
+    * Use a `useEffect` hook within `EditProvider` to call `loadProducts()` when the component mounts. This will populate the application with data from the database on startup.
+
+---
+
+#### **Step 3: Implement Persistence for Text Content**
+
+The same persistence strategy must be applied to editable text content (like the brand story, contact info, etc.).
+
+**Actions:**
+
+1.  **Assume a `content` table** in Supabase with at least two columns: `content_key` (string, primary key, e.g., "brand_story") and `content_value` (text).
+2.  **Refactor `loadContent()` function:**
+    * Fetch all records from the `content` table.
+    * Update the `content` state, which should be an object mapping keys to values (e.g., `{ brand_story: "Our story is..." }`).
+3.  **Refactor `updateContent()` function:**
+    * This function should accept a `key` and a `value`.
+    * Perform an `upsert` operation on the `content` table to either create or update the content entry for the given key.
+    * On success, update the local `content` state.
+4.  **Update `useEffect` for Initial Load:** Call `loadContent()` inside the main `useEffect` hook along with `loadProducts()`.
+
+---
+
+#### **Step 4: Final Cleanup**
+
+**Action:**
+* Remove all code related to `localStorage.setItem()` and `localStorage.getItem()`. The single source of truth is now the Supabase database, and the local React state is just a mirror of that data.
+* Ensure all refactored functions have robust error handling and provide user feedback (e.g., toasts for success/failure).
